@@ -67,8 +67,10 @@ target_include_directories(
 
 if(WIN32)
     # No third party dependency: the library talks to the Windows HID stack
-    # through these three system libraries, the same ones hidapi uses.
-    target_link_libraries(hidpp PRIVATE setupapi hid cfgmgr32)
+    # through these system libraries, the same ones hidapi uses. advapi32 is
+    # needed for the report descriptor some drivers leave in the registry, and
+    # MSVC does not link it implicitly.
+    target_link_libraries(hidpp PRIVATE setupapi hid cfgmgr32 advapi32)
     target_compile_definitions(hidpp PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX
                                              UNICODE _UNICODE)
 elseif(APPLE)

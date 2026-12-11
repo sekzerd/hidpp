@@ -42,8 +42,10 @@ target("hidpp")
     if is_os("windows") then
         add_files("src/win/*.cpp")
         -- The Windows HID stack: setupapi for enumeration, hid for the HID API,
-        -- cfgmgr32 to group the collections of one physical device.
-        add_syslinks("setupapi", "hid", "cfgmgr32")
+        -- cfgmgr32 to group the collections of one physical device, advapi32 for
+        -- the report descriptor some drivers leave in the registry (MSVC needs
+        -- it explicitly, MinGW links it through its default libraries).
+        add_syslinks("setupapi", "hid", "cfgmgr32", "advapi32")
         add_defines("WIN32_LEAN_AND_MEAN", "NOMINMAX", "UNICODE", "_UNICODE")
     elseif is_os("macos") then
         add_files("src/darwin/*.cpp")
