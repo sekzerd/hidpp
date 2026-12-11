@@ -1,0 +1,73 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  cmake:
+    name: cmake (${{ matrix.os }}, ${{ matrix.compiler }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            compiler: msvc
+            generator: -G "Visual Studio 17 2022" -A x64
+          - os: windows-latest
+            compiler: mingw
+            generator: -G Ninja
+          - os: ubuntu-latest
+            compiler: gcc
+            generator: -G Ninja
+          - os: ubuntu-latest
+            compiler: clang
+            generator: -G Ninja
+          - os: macos-latest
+            compiler: clang
+            generator: -G Ninja
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: >
+          cmake -S . -B build ${{ matrix.generator }}
+          -DCMAKE_BUILD_TYPE=Release
+          -DHIDPP_BUILD_TESTS=ON
+          -DHIDPP_BUILD_EXAMPLES=ON
+          ${{ matrix.compiler == 'clang' && '-DCMAKE_CXX_COMPILER=clang++' || '' }}
+          ${{ matrix.compiler == 'gcc' && '-DCMAKE_CXX_COMPILER=g++' || '' }}
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  xmake:
+    name: xmake (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Configure
+        run: xmake f -y --tests=y --examples=y
+
+      - name: Build
+        run: xmake -y
+
+      - name: Test
+        run: xmake test
