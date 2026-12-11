@@ -1,9 +1,10 @@
 -- xmake build script for hidpp.
 --
 --   xmake                 build the static library
---   xmake build tests     build the test suite
+--   xmake build -a        build every target: library, tests, examples
+--   xmake build hidpp_tests build only the test suite
 --   xmake test            run the test suite
---   xmake build examples  build the examples
+--   xmake build hidpp_list hidpp_write_report  build the examples
 --   xmake f -c --kind=shared --tests=y --examples=y
 set_project("hidpp")
 set_version("1.0.0", {build = "%Y%m%d"})
@@ -47,7 +48,7 @@ target("hidpp")
         -- it explicitly, MinGW links it through its default libraries).
         add_syslinks("setupapi", "hid", "cfgmgr32", "advapi32")
         add_defines("WIN32_LEAN_AND_MEAN", "NOMINMAX", "UNICODE", "_UNICODE")
-    elseif is_os("macos") then
+    elseif is_os("macosx") then
         add_files("src/darwin/*.cpp")
         add_frameworks("IOKit", "CoreFoundation")
     elseif is_os("linux") then
