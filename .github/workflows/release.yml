@@ -23,23 +23,40 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [static, shared]
         include:
           # Windows: MSVC through vswhere.
           - os: windows-latest
             platform: windows
             arch: x64
             toolchain: msvc
+            kind: static
+          - os: windows-latest
+            platform: windows
+            arch: x64
+            toolchain: msvc
+            kind: shared
           # Linux: g++ through xmake's `gcc` toolchain.
           - os: ubuntu-latest
             platform: linux
             arch: x86_64
             toolchain: gcc
+            kind: static
+          - os: ubuntu-latest
+            platform: linux
+            arch: x86_64
+            toolchain: gcc
+            kind: shared
           # macOS: Apple clang (the arm64 runner, so arm64 artifacts).
           - os: macos-latest
             platform: macosx
             arch: arm64
             toolchain: clang
+            kind: static
+          - os: macos-latest
+            platform: macosx
+            arch: arm64
+            toolchain: clang
+            kind: shared
 
     steps:
       - uses: actions/checkout@v4
