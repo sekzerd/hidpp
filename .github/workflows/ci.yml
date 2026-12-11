@@ -7,54 +7,26 @@ on:
   workflow_dispatch:
 
 jobs:
-  cmake:
-    name: cmake (${{ matrix.os }}, ${{ matrix.compiler }})
+  xmake:
+    name: xmake (${{ matrix.os }}, ${{ matrix.toolchain }})
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
         include:
+          # Windows: MSVC, the toolchain the windows image ships with (xmake
+          # finds it through vswhere).
           - os: windows-latest
-            compiler: msvc
-            generator: -G "Visual Studio 17 2022" -A x64
-          - os: windows-latest
-            compiler: mingw
-            generator: -G Ninja
+            toolchain: msvc
+          # Linux: g++, reached through xmake's `gcc` toolchain.
           - os: ubuntu-latest
-            compiler: gcc
-            generator: -G Ninja
-          - os: ubuntu-latest
-            compiler: clang
-            generator: -G Ninja
+            toolchain: gcc
+          # macOS: clang, the Apple clang of the Xcode shipped with the image.
           - os: macos-latest
-            compiler: clang
-            generator: -G Ninja
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Configure
-        run: >
-          cmake -S . -B build ${{ matrix.generator }}
-          -DCMAKE_BUILD_TYPE=Release
-          -DHIDPP_BUILD_TESTS=ON
-          -DHIDPP_BUILD_EXAMPLES=ON
-          ${{ matrix.compiler == 'clang' && '-DCMAKE_CXX_COMPILER=clang++' || '' }}
-          ${{ matrix.compiler == 'gcc' && '-DCMAKE_CXX_COMPILER=g++' || '' }}
-
-      - name: Build
-        run: cmake --build build --config Release --parallel
-
-      - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
-
-  xmake:
-    name: xmake (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+            toolchain: clang
 
     steps:
       - uses: actions/checkout@v4
@@ -63,11 +35,22 @@ jobs:
         with:
           xmake-version: latest
 
+      - name: Toolchains
+        run: |
+          xmake --version
+          xmake show -l toolchains
+
       - name: Configure
-        run: xmake f -y --tests=y --examples=y
+        # -c drops a cached config so the toolchain below is really the one used.
+        run: >
+          xmake f -c -y -m release
+          --toolchain=${{ matrix.toolchain }}
+          --tests=y --examples=y
 
       - name: Build
-        run: xmake -y
+        # -a also builds the targets that are not default: hidpp_tests,
+        # hidpp_list and hidpp_write_report.
+        run: xmake build -a -y
 
       - name: Test
-        run: xmake test
+        run: xmake test -y
