@@ -66,9 +66,6 @@ target("hidpp")
     if get_config("kind") == "shared" then
         add_rules("utils.symbols.export_all", {export_classes = true})
     end
-    on_install(function (target)
-        import("package.tools.xmake").install(target)
-    end)
 
 if has_config("tests") then
     target("hidpp_tests")

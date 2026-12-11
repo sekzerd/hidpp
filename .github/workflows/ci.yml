@@ -10,9 +10,6 @@ jobs:
   xmake:
     name: xmake (${{ matrix.os }}, ${{ matrix.toolchain }})
     runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -34,11 +31,6 @@ jobs:
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: latest
-
-      - name: Toolchains
-        run: |
-          xmake --version
-          xmake show -l toolchains
 
       - name: Configure
         # -c drops a cached config so the toolchain below is really the one used.

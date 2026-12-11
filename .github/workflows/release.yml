@@ -1,0 +1,115 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag, for example v1.0.0
+        required: true
+        default: v1.0.0
+
+permissions:
+  contents: write
+
+env:
+  VERSION: ${{ github.event.inputs.version || github.ref_name }}
+
+jobs:
+  build:
+    name: build (${{ matrix.platform }}-${{ matrix.arch }}, ${{ matrix.kind }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [static, shared]
+        include:
+          # Windows: MSVC through vswhere.
+          - os: windows-latest
+            platform: windows
+            arch: x64
+            toolchain: msvc
+          # Linux: g++ through xmake's `gcc` toolchain.
+          - os: ubuntu-latest
+            platform: linux
+            arch: x86_64
+            toolchain: gcc
+          # macOS: Apple clang (the arm64 runner, so arm64 artifacts).
+          - os: macos-latest
+            platform: macosx
+            arch: arm64
+            toolchain: clang
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Configure
+        # One config per kind: `xmake install` then ships exactly that library.
+        run: >
+          xmake f -c -y -m release
+          -p ${{ matrix.platform }} -a ${{ matrix.arch }}
+          --toolchain=${{ matrix.toolchain }}
+          --kind=${{ matrix.kind }} --tests=n --examples=n
+
+      - name: Build
+        run: xmake build -y hidpp
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $name = "hidpp-$env:VERSION-${{ matrix.platform }}-${{ matrix.arch }}-${{ matrix.kind }}"
+          xmake install -o "dist/$name"
+          Copy-Item README.md, LICENSE "dist/$name/"
+          Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip"
+          Get-ChildItem -Recurse dist | Select-Object FullName
+
+      - name: Package (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          name="hidpp-$VERSION-${{ matrix.platform }}-${{ matrix.arch }}-${{ matrix.kind }}"
+          xmake install -o "dist/$name"
+          cp README.md LICENSE "dist/$name/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          find dist -type f
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hidpp-${{ matrix.platform }}-${{ matrix.arch }}-${{ matrix.kind }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: publish
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum *.zip *.tar.gz | tee SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.VERSION }}
+          name: hidpp ${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt
